@@ -120,6 +120,18 @@ input::placeholder{color:#62726F;opacity:1}
 .reps div{font-size:44px;line-height:1.2;font-weight:800}.reps small{font-size:18px}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
 .three button{height:56px;border-radius:16px;background:var(--teal);color:#fff;font-size:18px;font-weight:800}
+.part{width:100%;min-height:72px;display:flex;align-items:center;gap:14px;text-align:left;border-bottom:1px solid var(--line)}
+.part .t{flex:1}.part b{display:block;font-size:18px;font-weight:800}.part em{display:block;font-style:normal;font-size:15px;color:var(--mute);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.part .n{font-size:17px;font-weight:800;color:var(--teal);white-space:nowrap}.part svg{color:var(--mute)}
+.ed{padding:12px 0;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}.ed>div{display:flex;align-items:center;gap:8px}
+.ed label{flex:none;display:flex;align-items:center;gap:8px;font-weight:700}.ed label .field{width:76px;text-align:right}
+.sel{flex:1;-webkit-appearance:none;appearance:none;font-weight:700;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234E5F5C' stroke-width='2'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E") right 10px center/20px no-repeat;padding-right:36px}
+.item .sel{flex:0 0 140px}
+.tag{font-style:normal;margin-left:auto;font-size:14px;color:var(--mute);white-space:nowrap}
+.seg{display:flex;gap:4px;padding:4px;border-radius:24px;background:var(--card);margin-top:14px}.seg button{flex:1;height:44px;border-radius:22px;font-size:15px;font-weight:700;color:var(--mute)}
+.seg [aria-pressed=true]{background:var(--teal);color:#fff}
+.in .seg{margin-top:0}.pace{display:flex;align-items:baseline;justify-content:space-between;padding:16px 0 6px;font-weight:700}.pace b{font-size:32px;font-weight:800}
+.runs .two{width:68px}
 /* 활동·설정 */
 .stats{display:flex;gap:12px;margin:18px 0 24px;padding:12px 0;border:solid var(--line);border-width:1px 0}
 .stats div{flex:1;font-size:14px;color:var(--mute)}.stats b{display:block;font-size:22px;font-weight:800;color:var(--ink);white-space:nowrap}
@@ -134,7 +146,7 @@ input::placeholder{color:#62726F;opacity:1}
 .cal span{font-size:14px;color:var(--mute);line-height:28px}
 .cal button{width:44px;height:44px;border-radius:50%;border:2px solid transparent;background:var(--btn);font-weight:700}
 .cal .l1{background:#CFE0DB}.cal .l2{background:#8FB5AF}.cal .l3{background:var(--teal);color:#fff}
-.cal .today{border-color:#C9A94A}.cal :disabled{background:none;color:#6F7D7A;cursor:default}
+.cal .today{border-color:#C9A94A}.cal .ahead.l0{background:none;color:var(--mute)}.cal .plan{position:relative}.cal .plan::after{content:"";position:absolute;left:50%;bottom:3px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--teal)}.cal .plan.l3::after{background:#fff}
 .trk{width:100%;min-height:50px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;text-align:left;padding:0 8px;font-weight:700}
 .trk[aria-pressed=true]{background:var(--chip)}
 .trk>span:first-child{flex:1}.trk .track{flex:none;width:96px;height:8px}.trk>b{flex:none;width:44px;text-align:right;font-size:15px}

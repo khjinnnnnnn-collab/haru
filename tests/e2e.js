@@ -36,11 +36,18 @@ const srv = http.createServer((q, s) => { const f = path.join(root, decodeURICom
     await tap('.back');
   });
   await step('운동: 1·5·10회, 무게, 목표', async () => {
-    await tap('.tile[data-to=work]'); await tap('[data-act=ideaE][data-v="스쿼트"]');
+    await tap('.tile[data-to=work]'); await p.waitForSelector('.part'); assert.equal(await p.locator('.part').count(), 7); await tap('[data-part=legs]'); await tap('[data-act=ideaE][data-v="스쿼트"]');
     for (const n of [10, 10, 5, 1]) await tap(`[data-act=rep][data-n="${n}"]`); await tap('[data-act=unrep]'); await has('.reps', '25회');
     assert.equal(await p.locator('[data-act=rep]').count(), 3);
     await p.fill('[data-in=kg]', '60'); await p.locator('[data-in=kg]').blur(); await tap('[data-act=kg][data-n="1"]'); assert.equal(await p.inputValue('[data-in=kg]'), '61');
-    await tap('[data-act=editing]'); await p.fill('[data-in=egoal]', '40'); await tap('[data-act=editing]'); await has('.fold .n', '25/40회'); await shot('work'); await tap('.back'); await has('.tile[data-to=work]', '25회');
+    await tap('[data-act=editing]'); await p.fill('[data-in=egoal]', '40'); await tap('[data-act=editing]'); await has('.fold .n', '25/40회'); await shot('part'); await tap('[data-act=editing]'); await shot('partedit');
+    await p.selectOption('[data-in=epart]', 'chest'); await p.waitForSelector('.empty'); await tap('.back'); await has('[data-part=chest]', '25회'); await tap('[data-part=chest]'); await tap('[data-act=editing]'); await p.selectOption('[data-in=epart]', 'legs'); await tap('.back'); await has('[data-part=legs]', '스쿼트');
+  });
+  await step('유산소: 거리·시간·심박, 페이스 자동 계산', async () => {
+    await tap('[data-part=cardio]'); await tap('[data-act=addrun][data-v="러닝"]'); await p.fill('[data-in=rkm]', '5.2'); await p.fill('[data-in=rmin]', '31'); await p.fill('[data-in=rsec]', '30'); await p.fill('[data-in=rhr]', '152');
+    await has('[data-pace]', `6'03"/km`); await has('.fold em', '31분 30초'); await has('.title span', '5.2km'); await shot('cardio');
+    await tap('[data-act=addrun][data-v="걷기"]'); await tap('[data-act=delrun]'); await tap('[data-act=delrun]'); assert.equal(await p.locator('.fold').count(), 1);
+    await tap('.back'); await has('[data-part=cardio]', '5.2km'); await shot('work'); await tap('.back'); await has('.tile[data-to=work]', '25회'); await has('.tile[data-to=work]', '하체 · 유산소');
   });
   await step('활동: 직접 입력과 붙여넣기', async () => {
     await tap('.act'); await p.fill('#h-kcal', '300'); await tap('.form .main'); await has('.num', '300');
@@ -53,23 +60,28 @@ const srv = http.createServer((q, s) => { const f = path.join(root, decodeURICom
   });
   await step('새로고침 후 기록과 사진 유지', async () => { await p.reload(); await p.waitForSelector('.thumbs img'); await has('.tile[data-to=water]', '1,250ml'); await has('.tile[data-to=work]', '25회'); });
   await step('캘린더: 지난 날짜 열어 수정하고 돌아오기', async () => {
-    await tap('[data-to=cal]'); await p.waitForSelector('.cal'); assert.equal(await p.locator('.cal button:disabled').count(), 4); await shot('cal'); await tap('[data-k="2026-12-15"]'); await has('h1', '12월 15일 화요일'); await has('.tile[data-to=water]', '0ml');
+    await tap('[data-to=cal]'); await p.waitForSelector('.cal'); assert.equal(await p.locator('.cal button:disabled').count(), 0); await shot('cal'); await tap('[data-k="2026-12-15"]'); await has('h1', '12월 15일 화요일'); await has('.tile[data-to=water]', '0ml');
     await tap('.quick [data-act=water]'); await tap('.tile[data-to=meal]'); await p.locator('.fold >> nth=0').waitFor(); await p.fill('[data-in=memo]', '김밥'); await p.locator('[data-in=memo]').blur(); await tap('.back');
     await has('h1', '12월 15일'); await has('.tile[data-to=water]', '500ml'); await has('.tile[data-to=meal]', '1/3'); await shot('past');
     await tap('.date [data-act=back]'); await has('h1', '2026년 12월'); await tap('[data-act=month][data-n="-1"]'); await has('h1', '11월'); await tap('[data-act=month][data-n="1"]'); await tap('.cal .today'); await has('h1', '12월 27일'); await has('.tile[data-to=water]', '1,250ml');
   });
+  await step('앞날 계획: 다음 달 이동, 이 날만 할 일은 그날만', async () => {
+    await tap('[data-to=cal]'); await tap('[data-act=month][data-n="1"]'); await has('h1', '2027년 1월'); await tap('[data-k="2027-01-05"]'); await has('h1', '1월 5일'); await tap('.tile[data-to=todo]');
+    assert.equal(await p.getAttribute('[data-act=once][data-v="1"]', 'aria-pressed'), 'true'); await p.fill('#addr', '하체 하는 날'); await p.keyboard.press('Enter'); await has('.item >> nth=3', '이 날만'); await shot('plan'); await tap('.back');
+    await tap('.date [data-act=back]'); await p.waitForSelector('.cal .plan'); assert.equal(await p.locator('.cal .plan').count(), 1); await shot('calnext'); await tap('[data-k="2027-01-06"]'); await has('.tile[data-to=todo]', '/3'); await tap('[data-act=today]'); await has('h1', '12월 27일');
+  });
   await step('자정이 지나면 새 날로, 할 일은 이어지고 체크는 초기화', async () => {
     await p.clock.fastForward(6 * 3600e3); await has('h1', '12월 28일 월요일'); await has('.tile[data-to=todo]', '0/3'); await has('.tile[data-to=water]', '0ml');
-    await tap('.tile[data-to=work]'); await has('.fold', '61kg'); await tap('.back');
+    await tap('.tile[data-to=work]'); await tap('[data-part=legs]'); await has('.fold', '61kg'); await tap('.back'); await has('h1', '운동'); await tap('.back');
     await tap('.tile[data-to=todo]'); await tap('[data-act=editing]'); await tap('[data-act=delr]'); await tap('[data-act=delr]'); assert.equal(await p.locator('.item').count(), 2); await tap('.back');
     await tap('[data-to=cal]'); await tap('[data-k="2026-12-27"]'); await has('.tile[data-to=todo]', '2/3'); await tap('[data-act=today]'); await has('h1', '12월 28일');
   });
   await step('설정과 백업·복원', async () => {
-    await tap('[data-to=set]'); await p.fill('#s-waterGoal', '2.5'); await shot('set'); const [d] = await Promise.all([p.waitForEvent('download'), tap('[data-act=export]')]); const f = await d.path(), j = JSON.parse(fs.readFileSync(f)); assert.equal(j.photos.length, 1); assert(j.photos[0][2].length > 1000);
+    await tap('[data-to=set]'); await p.fill('#s-waterGoal', '2.5'); await shot('set'); const [d] = await Promise.all([p.waitForEvent('download'), tap('[data-act=export]')]); const f = await d.path(), j = JSON.parse(fs.readFileSync(f)); assert.equal(j.days.find(d => d.date === '2026-12-27').runs[0].sec, 1890); assert.equal(j.photos.length, 1); assert(j.photos[0][2].length > 1000);
     await tap('.back'); await has('.tile[data-to=water]', '2.5L'); await tap('.quick [data-act=water]'); await tap('[data-to=set]');
     await p.locator('[data-restore]').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"a":1}') }); await p.waitForFunction(() => document.querySelector('#toast').textContent.includes('아니에요'));
     await p.locator('[data-restore]').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: fs.readFileSync(f) }); await tap('dialog .main'); await p.waitForFunction(() => document.querySelector('#toast').textContent.includes('불러왔어요')); await tap('.back'); await has('.tile[data-to=water]', '0ml');
-    await tap('[data-to=cal]'); await tap('[data-k="2026-12-27"]'); await p.waitForSelector('.thumbs img');
+    await tap('[data-to=cal]'); await tap('[data-k="2026-12-27"]'); await p.waitForSelector('.thumbs img'); await has('.tile[data-to=work]', '하체 · 유산소');
   });
   await step('오프라인에서 열림', async () => { await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(async () => (await caches.keys()).length && navigator.serviceWorker.controller); await c.setOffline(true); await new Promise(r => { srv.closeAllConnections(); srv.close(r); }); await p.reload(); await p.waitForSelector('.hero'); await p.waitForSelector('.thumbs img'); });
   const real = errs.filter(e => !/ERR_INTERNET|ERR_CONNECTION|ERR_FAILED|EncodingError|cannot be decoded|형식이 다른/.test(e)); console.log('errors', real); assert.equal(real.length, 0); await b.close(); process.exit(0);
