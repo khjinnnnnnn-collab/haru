@@ -73,8 +73,12 @@ const srv = http.createServer((q, s) => { const f = path.join(root, decodeURICom
     await clip('run_start=2026. 12. 26. 오전 7:10\nrun_end=2026. 12. 26. 오전 7:40\nrun_km=2.5\nrun_hr='); await p.click('[data-act=kind][data-v="걷기"]'); await p.fill('[data-in=rinc]', '8'); await tap('[data-act=paste]');
     await has('.fold em', `30분 · 12'00"/km · 인클라인 8%`); assert.equal(await p.locator('.fold').count(), 1);
     await clip('run_start=2026-12-26T09:00:00+09:00\nrun_end=2026-12-26T07:40:30+09:00\nrun_km=5'); await tap('[data-act=paste]'); await toastHas('맞지 않아요'); assert.equal(await p.locator('.fold').count(), 1);
+    // 하루치 샘플 목록에서 운동 시간만 고르고, 클립보드가 막히면 손으로 붙여넣는다
+    await p.evaluate(() => { navigator.clipboard.readText = () => Promise.reject(new DOMException('x', 'NotAllowedError')); }); await tap('[data-act=paste]'); await p.waitForSelector('dialog textarea'); await shot('box');
+    await clip('run_start=2026-12-26T12:44:00+09:00\nrun_end=2026-12-26T13:06:00+09:00\nkm_t=2026-12-26T09:00:00+09:00\n2026-12-26T12:45:00+09:00\n2026-12-26T13:00:00+09:00\nkm_v=9\n1.5 km\n2.1\nhr_t=2026-12-26T12:50:00+09:00\n2026-12-26T12:55:00+09:00\n2026-12-26T20:00:00+09:00\nhr_v=150\n160\n60\nkcal=282.731\nsteps=5509'); await p.focus('#clip'); await p.keyboard.press('Control+V');
+    await has('.fold >> nth=1', `22분 · 6'07"/km · 155bpm`); await has('.fold >> nth=1', '3.6km'); await p.evaluate(() => { delete navigator.clipboard.readText; });
     await clip('hello'); await tap('[data-act=paste]'); await toastHas('찾지 못했어요');
-    await tap('.back'); await tap('.back'); await has('h1', '12월 26일'); await tap('[data-act=today]'); await has('h1', '12월 27일'); await has('.act', '433');
+    await tap('.back'); await tap('.back'); await has('h1', '12월 26일'); await tap('[data-act=today]'); await has('h1', '12월 27일'); await has('.act', '283');
   });
   await step('앞날 계획: 다음 달 이동, 이 날만 할 일은 그날만', async () => {
     await tap('[data-to=cal]'); await tap('[data-act=month][data-n="1"]'); await has('h1', '2027년 1월'); await tap('[data-k="2027-01-05"]'); await has('h1', '1월 5일'); await tap('.tile[data-to=todo]');

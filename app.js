@@ -157,7 +157,7 @@ const SCREENS = {
 <button type="button" class="tile" data-act="go" data-to="water">${level(d, 'home')}<b>물</b><strong>${com(ml(d))}<small>ml / ${S.waterGoal / 1000}L</small></strong></button>
 <button type="button" class="tile" data-act="go" data-to="todo"><span><b>할 일</b><strong>${dn}/${rs.length}</strong></span>${nx ? `<span><em>다음</em><span class="next">${esc(nx.name)}</span></span>` : `<span class="next">${rs.length ? '모두 완료' : '할 일 추가하기'}</span>`}</button>
 <button type="button" class="tile" data-act="go" data-to="meal"><span><b>식단</b><strong>${d.meals.filter(eaten).length}/${d.meals.length}</strong></span><span class="thumbs">${d.meals.slice(0, 3).map(m => `<span>${pic(m)}</span>`).join('')}</span></button>
-<button type="button" class="tile" data-act="go" data-to="work"><span><b>운동</b><strong>${tot || !run.n ? com(tot) + '회' : dist(run.km) + 'km'}</strong>${tot && run.n ? `<em>유산소 ${run.km ? dist(run.km) + 'km' : dur(run.sec)}</em>` : ''}</span><span class="next">${did.join(' · ') || '부위 고르기'}</span></button></main>`;
+<button type="button" class="tile" data-act="go" data-to="work"><span><b>운동</b><strong>${tot || !run.n ? com(tot) + '회' : run.km ? dist(run.km) + 'km' : dur(run.sec)}</strong>${tot && run.n ? `<em>유산소 ${run.km ? dist(run.km) + 'km' : dur(run.sec)}</em>` : ''}</span><span class="next">${did.join(' · ') || '부위 고르기'}</span></button></main>`;
   },
   water() {
     const d = get(view.day), m = ml(d), L = S.waterGoal / 1000, w = week(ml, S.waterGoal, `목표 ${L}L`);
@@ -318,16 +318,47 @@ function parseRun(t) {
   if (!g('start') && !g('end')) return null;
   const a = when(g('start')), b = when(g('end')), sec = a && b ? Math.round((b - a) / 1000) : 0;
   if (sec < 30 || sec > 12 * 3600 || b > Date.now() + 6e4) return { bad: true };
-  return { id: 'w' + a.getTime().toString(36), day: key(a), km: Math.round((num(g('km'), 500) ?? 0) * 100) / 100, sec, hr: Math.round(num(g('hr'), 250) ?? 0) };
+  // km_t/km_v, hr_t/hr_v: 하루치 샘플의 시각과 값 목록. 단축어가 시각으로 거르지 못해 여기서 운동 시간만 고른다
+  const list = k => (t.match(new RegExp(`(?:^|\\n)${k}[ \\t]*[=:]([\\s\\S]*?)(?=\\n\\s*[a-z_]+[ \\t]*[=:]|$)`, 'i'))?.[1] || '').split('\n').map(x => x.trim()).filter(Boolean);
+  const inRun = k => { const ts = list(k + '_t'), vs = list(k + '_v'); if (ts.length !== vs.length) return []; return vs.filter((_, i) => { const w = when(ts[i]); return w && w >= a && w <= b; }).map(v => num(v, 1000)).filter(v => v !== null); };
+  const sum = l => l.reduce((x, y) => x + y, 0), ks = inRun('km'), hs = inRun('hr');
+  const km = ks.length ? Math.min(500, sum(ks)) : num(g('km'), 500) ?? 0, hr = hs.length ? Math.min(250, sum(hs) / hs.length) : num(g('hr'), 250) ?? 0;
+  return { id: 'w' + a.getTime().toString(36), day: key(a), km: Math.round(km * 100) / 100, sec, hr: Math.round(hr) };
 }
 function saveRun(w) { // 같은 운동을 다시 붙여넣으면 값만 갱신하고 종류와 인클라인은 남긴다
   const { day, ...x } = w, was = view.day; view.day = day;
-  edit(d => { const l = d.runs ||= [], old = l.find(y => y.id === x.id); if (old) Object.assign(old, x); else l.push({ kind: x.km && x.sec / x.km < 510 ? '러닝' : '걷기', ...x }); });
+  edit(d => { const l = d.runs ||= [], old = l.find(y => y.id === x.id); if (old) Object.assign(old, { sec: x.sec }, x.km && { km: x.km }, x.hr && { hr: x.hr }); else l.push({ kind: x.km && x.sec / x.km >= 510 ? '걷기' : '러닝', ...x }); });
   view.day = was;
 }
 let showRun = null;
 const saveHealth = o => edit(d => { d.health = { ...d.health, ...o, at: view.day === today() ? clock() : '하루 전체' }; });
 
+function take(t) {
+  const w = parseRun(t), { o, day, bad } = parseHealth(t), more = Object.keys(o).length;
+  if (w && !w.bad) {
+    saveRun(w);
+    if (more && !bad) { const was = view.day; view.day = day || today(); saveHealth(o); view.day = was; }
+    toast(w.km && w.hr ? '운동을 가져왔어요. 값을 확인해 주세요' : `${[!w.km && '거리', !w.hr && '심박'].filter(Boolean).join('와 ')} 값이 비어 있어요. 직접 입력해 주세요`); showRun = w.id;
+    if (location.hash === path('work', w.day, 'cardio')) { open.run = showRun; showRun = null; draw(); } else go('work', w.day, 'cardio');
+    return;
+  }
+  if (w && !more) return toast('운동 시작과 종료 시각이 맞지 않아요. 자동화를 확인해 주세요');
+  if (view.name === 'work' && !more) return toast('운동 기록을 찾지 못했어요. 단축어를 먼저 실행해 주세요');
+  if (!more) return toast('건강 기록을 찾지 못했어요');
+  if (bad) return toast('날짜를 읽지 못했어요. 단축어를 확인해 주세요');
+  if (day && day !== view.day) { const was = view.day; view.day = day; saveHealth(o); view.day = was; toast(`${short(day)} 기록으로 저장했어요`); } else { saveHealth(o); toast('건강 기록을 저장했어요'); }
+  draw();
+}
+// 클립보드를 직접 읽지 못하는 기기에서는 칸을 띄워 손으로 붙여넣게 한다
+function pasteBox() {
+  const box = document.createElement('dialog');
+  box.className = 'box';
+  box.innerHTML = `<h2>여기에 붙여넣어 주세요</h2><p class="note">아래 칸을 길게 누르고 "붙여넣기"를 누르면 바로 저장돼요.</p><form method="dialog" class="stack"><textarea class="field" id="clip" rows="5" aria-label="단축어에서 복사한 값"></textarea><button class="wide main" value="ok">가져오기</button><button class="wide" value="">취소</button></form>`;
+  document.body.append(box); box.showModal();
+  const area = box.querySelector('textarea');
+  area.addEventListener('paste', () => setTimeout(() => { if (area.value.trim()) box.close('ok'); }));
+  box.addEventListener('close', () => { const t = area.value; box.remove(); if (box.returnValue === 'ok') take(t); });
+}
 const ACT = {
   go: e => { filter = null; go(e.to, e.to === 'cal' ? view.day.slice(0, 7) : e.to === 'set' ? today() : view.day, e.part); },
   back: () => back(view.part ? path('work') : view.name === 'home' ? path('cal', view.day.slice(0, 7)) : path('home')),
@@ -356,21 +387,8 @@ const ACT = {
   treset: () => { tm = { t0: 0, acc: 0, laps: [] }; keepT(); draw(); }, tlap: () => { tm.laps.push(elapsed()); keepT(); draw(); },
   export: exportAll,
   paste: async () => {
-    let t; try { t = await navigator.clipboard.readText(); } catch { return toast('클립보드를 읽지 못했어요. 직접 입력해 주세요'); }
-    const w = parseRun(t), { o, day, bad } = parseHealth(t), more = Object.keys(o).length;
-    if (w && !w.bad) {
-      saveRun(w);
-      if (more && !bad) { const was = view.day; view.day = day || today(); saveHealth(o); view.day = was; }
-      toast('운동을 가져왔어요. 값을 확인해 주세요'); showRun = w.id;
-      if (location.hash === path('work', w.day, 'cardio')) { open.run = showRun; showRun = null; draw(); } else go('work', w.day, 'cardio');
-      return;
-    }
-    if (w && !more) return toast('운동 시작과 종료 시각이 맞지 않아요. 자동화를 확인해 주세요');
-    if (view.name === 'work' && !more) return toast('운동 기록을 찾지 못했어요. 단축어를 먼저 실행해 주세요');
-    if (!more) return toast('건강 기록을 찾지 못했어요');
-    if (bad) return toast('날짜를 읽지 못했어요. 단축어를 확인해 주세요');
-    if (day && day !== view.day) { const was = view.day; view.day = day; saveHealth(o); view.day = was; toast(`${short(day)} 기록으로 저장했어요`); } else { saveHealth(o); toast('건강 기록을 저장했어요'); }
-    draw();
+    let t; try { t = await navigator.clipboard.readText(); } catch (e) { console.warn(e); return pasteBox(); }
+    take(t);
   },
 };
 function removePhoto(id, whole) {

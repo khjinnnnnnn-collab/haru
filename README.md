@@ -6,5 +6,6 @@
 - 파일을 고쳐 배포할 때는 `sw.js`의 `CACHE` 번호를 올리세요.
 - 건강 기록 붙여넣기 형식: `kcal=412 steps=6840 mins=38 km=4.9 date=2026-12-27` (필요한 항목만 있어도 됩니다)
 - 애플워치 운동 붙여넣기 형식(한 줄에 하나): `run_start=2026-12-27T07:10:00+09:00`, `run_end=...`, `run_km=5.2`, `run_hr=152`
+  - 거리와 심박은 `km_t`/`km_v`, `hr_t`/`hr_v`에 샘플 시각과 값 목록(줄바꿈 구분)을 넣으면 운동 시간에 든 것만 합계·평균을 냅니다.
 - 테스트: `node tests/e2e.js`, `node tests/layout.js` (Playwright 필요)
 - 폰트: 나눔고딕, SIL Open Font License (`fonts/OFL.txt`)

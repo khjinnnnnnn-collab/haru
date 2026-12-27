@@ -161,3 +161,4 @@ input::placeholder{color:#62726F;opacity:1}
 .ctl .go{background:var(--sun);color:var(--deep)}
 .lap{display:flex;justify-content:space-between;padding:14px 4px;border-bottom:1px solid #31595B;font-size:17px;font-weight:700}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.box{border:0;border-radius:24px;padding:24px;width:calc(100vw - 40px);max-width:400px;color:var(--ink)}.box::backdrop{background:#10211F99}.box h2{font-size:20px}.box textarea{height:120px;padding:12px 14px;resize:none;color:inherit}
