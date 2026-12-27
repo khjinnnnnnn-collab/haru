@@ -1,5 +1,5 @@
 // 앱 파일만 저장한다. 사용자 기록은 IndexedDB에 있고 여기서 다루지 않는다.
-const CACHE = 'haru-v2';
+const CACHE = 'haru-v3';
 const SHELL = ['./', 'index.html', 'app.css', 'store.js', 'app.js', 'manifest.json',
   'fonts/nanum-400.woff2', 'fonts/nanum-700.woff2', 'fonts/nanum-800.woff2',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];

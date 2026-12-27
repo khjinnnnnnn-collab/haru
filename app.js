@@ -245,7 +245,7 @@ ${on ? `<div class="in"><div class="step">${btn('kg', I.minus, { class: 'plain',
 ${ex.length ? '' : `<p class="empty">${name} 운동을 추가해 보세요. 이름, 부위, 목표 횟수는 편집에서 바꿔요.</p>`}${addRow('adde', '새 운동')}
 ${idea.length ? `<div class="chips">${idea.map(n => btn('ideaE', '+ ' + n, { 'data-v': n })).join('')}</div>` : ''}</main>`;
 }
-const runLine = x => [x.sec && dur(x.sec), pace(x), x.hr && x.hr + 'bpm'].filter(Boolean).join(' · ') || '거리와 시간을 입력해 주세요';
+const runLine = x => [x.sec && dur(x.sec), pace(x), x.kind === '걷기' && x.inc && `인클라인 ${x.inc}%`, x.hr && x.hr + 'bpm'].filter(Boolean).join(' · ') || '거리와 시간을 입력해 주세요';
 function cardio() {
   const d = get(view.day), l = d.runs || [], t = runSum(d);
   const f = (x, n, label, unit, v, mode = 'numeric') => `<label><span>${label}</span><span><input class="field" type="text" inputmode="${mode}" data-in="${n}" data-id="${x.id}" aria-label="${label}${unit === '초' ? ' 초' : unit === '분' ? ' 분' : ''}" value="${v || ''}" placeholder="0">${unit}</span></label>`;
@@ -253,7 +253,7 @@ function cardio() {
 ${l.map(x => { const on = open.run === x.id; return `<section class="fold">${btn('openR', `<span class="t"><b>${esc(x.kind)}</b><em data-line="${x.id}">${runLine(x)}</em></span><span class="n" data-km="${x.id}">${x.km ? dist(x.km) + 'km' : ''}</span><span class="chev">${I.right}</span>`, { 'data-id': x.id, 'aria-expanded': on })}
 ${on ? `<div class="in"><div class="seg" role="group" aria-label="종류">${CARDIO.map(n => btn('kind', n, { 'data-id': x.id, 'data-v': n, 'aria-pressed': x.kind === n })).join('')}</div>
 <div class="pace"><span>${x.kind === '사이클' ? '평균 속도' : '평균 페이스'}</span><b data-pace="${x.id}">${pace(x) || '-'}</b></div>
-<div class="form runs">${f(x, 'rkm', '거리', 'km', x.km, 'decimal')}<label><span>시간</span><span><input class="field two" type="text" inputmode="numeric" data-in="rmin" data-id="${x.id}" aria-label="시간 분" value="${Math.floor(x.sec / 60) || ''}" placeholder="0">분<input class="field two" type="text" inputmode="numeric" data-in="rsec" data-id="${x.id}" aria-label="시간 초" value="${x.sec % 60 || ''}" placeholder="0">초</span></label>${f(x, 'rhr', '평균 심박', 'bpm', x.hr)}</div>
+<div class="form runs">${f(x, 'rkm', '거리', 'km', x.km, 'decimal')}<label><span>시간</span><span><input class="field two" type="text" inputmode="numeric" data-in="rmin" data-id="${x.id}" aria-label="시간 분" value="${Math.floor(x.sec / 60) || ''}" placeholder="0">분<input class="field two" type="text" inputmode="numeric" data-in="rsec" data-id="${x.id}" aria-label="시간 초" value="${x.sec % 60 || ''}" placeholder="0">초</span></label>${x.kind === '걷기' ? f(x, 'rinc', '인클라인', '%', x.inc, 'decimal') : ''}${f(x, 'rhr', '평균 심박', 'bpm', x.hr)}</div>
 <div class="ops">${btn('delrun', '기록 삭제', { class: 'del', 'data-id': x.id })}</div></div>` : ''}</section>`; }).join('')}
 ${l.length ? '' : '<p class="empty">거리와 시간을 넣으면 페이스는 자동으로 계산돼요.</p>'}<div class="stack">${CARDIO.map((n, i) => btn('addrun', n + ' 추가', { class: i ? 'wide' : 'wide main', 'data-v': n })).join('')}</div></main>`;
 }
@@ -368,9 +368,9 @@ app.addEventListener('input', e => {
   if (k === 'memo' || k === 'mtime') edit(d => { const m = d.meals.find(x => x.id === id); if (k === 'memo') { m.memo = t.value; if (!m.time && m.memo.trim() && view.day === today()) m.time = clock(); } else m.time = t.value; });
   else if (k === 'rname' || k === 'ename') { if (t.value.trim()) config(s => { s[k === 'rname' ? 'routines' : 'exercises'].find(x => x.id === id).name = t.value.trim(); }); }
   else if (k === 'epart') { if (t.value) { config(s => { s.exercises.find(x => x.id === id).part = t.value; }); toast(`옮겼어요: ${PARTS[t.value][0]}`); draw(); } }
-  else if (/^r(km|min|sec|hr)$/.test(k)) {
-    const v = num(t.value, { rkm: 500, rmin: 1440, rsec: 59, rhr: 250 }[k]) ?? 0;
-    edit(d => { const x = d.runs.find(y => y.id === id); if (k === 'rkm') x.km = v; else if (k === 'rhr') x.hr = Math.round(v); else x.sec = k === 'rmin' ? Math.floor(v) * 60 + x.sec % 60 : Math.floor(x.sec / 60) * 60 + Math.floor(v); });
+  else if (/^r(km|min|sec|hr|inc)$/.test(k)) {
+    const v = num(t.value, { rkm: 500, rmin: 1440, rsec: 59, rhr: 250, rinc: 40 }[k]) ?? 0;
+    edit(d => { const x = d.runs.find(y => y.id === id); if (k === 'rkm') x.km = v; else if (k === 'rinc') x.inc = v; else if (k === 'rhr') x.hr = Math.round(v); else x.sec = k === 'rmin' ? Math.floor(v) * 60 + x.sec % 60 : Math.floor(x.sec / 60) * 60 + Math.floor(v); });
     const x = get(view.day).runs.find(y => y.id === id), put = (a, v) => { app.querySelector(`[data-${a}="${CSS.escape(id)}"]`).textContent = v; };
     put('line', runLine(x)); put('km', x.km ? dist(x.km) + 'km' : ''); put('pace', pace(x) || '-');
     const km = runSum(get(view.day)).km; app.querySelector('.title span').textContent = km ? dist(km) + 'km' : '';
@@ -416,7 +416,7 @@ function clean(j) {
   const ds = j.days.filter(d => d && isDay(str(d.date))).map(d => ({
     date: d.date, water: (d.water || []).map(x => n(x, 5000)), done: (d.done || []).filter(x => typeof x === 'string'),
     ex: Object.fromEntries(Object.entries(d.ex || {}).filter(([k]) => /^[\w-]{1,40}$/.test(k)).map(([k, x]) => [k, { kg: n(x.kg, 999), log: (x.log || []).map(y => n(y, 999)) }])),
-    runs: (d.runs || []).map(x => ({ id: id(x.id), kind: CARDIO.includes(x.kind) ? x.kind : '러닝', km: n(x.km, 500), sec: Math.round(n(x.sec, 86459)), hr: Math.round(n(x.hr, 250)) })),
+    runs: (d.runs || []).map(x => ({ id: id(x.id), kind: CARDIO.includes(x.kind) ? x.kind : '러닝', km: n(x.km, 500), sec: Math.round(n(x.sec, 86459)), hr: Math.round(n(x.hr, 250)), inc: n(x.inc, 40) })),
     meals: (d.meals || []).map(m => ({ id: id(m.id), name: str(m.name, 40), time: /^\d\d:\d\d$/.test(m.time) ? m.time : '', memo: str(m.memo), photo: m.photo ? id(m.photo) : '' })),
     health: d.health ? { kcal: n(d.health.kcal, 20000), steps: n(d.health.steps, 200000), mins: n(d.health.mins, 1440), km: n(d.health.km, 500), at: str(d.health.at, 20) } : null }));
   const photos = (j.photos || []).filter(p => /^[\w-]{1,40}$/.test(p[0])).map(([k, , b]) => [k, { type: 'image/jpeg', data: Uint8Array.from(atob(b), c => c.charCodeAt(0)).buffer }]);

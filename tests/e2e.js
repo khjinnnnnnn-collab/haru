@@ -46,7 +46,7 @@ const srv = http.createServer((q, s) => { const f = path.join(root, decodeURICom
   await step('유산소: 거리·시간·심박, 페이스 자동 계산', async () => {
     await tap('[data-part=cardio]'); await tap('[data-act=addrun][data-v="러닝"]'); await p.fill('[data-in=rkm]', '5.2'); await p.fill('[data-in=rmin]', '31'); await p.fill('[data-in=rsec]', '30'); await p.fill('[data-in=rhr]', '152');
     await has('[data-pace]', `6'03"/km`); await has('.fold em', '31분 30초'); await has('.title span', '5.2km'); await shot('cardio');
-    await tap('[data-act=addrun][data-v="걷기"]'); await tap('[data-act=delrun]'); await tap('[data-act=delrun]'); assert.equal(await p.locator('.fold').count(), 1);
+    assert.equal(await p.locator('[data-in=rinc]').count(), 0); await tap('[data-act=addrun][data-v="걷기"]'); await p.fill('[data-in=rinc]', '12.5'); await p.fill('[data-in=rmin]', '30'); await has('.fold >> nth=1', '30분 · 인클라인 12.5%'); await shot('walk'); await tap('[data-act=delrun]'); await tap('[data-act=delrun]'); assert.equal(await p.locator('.fold').count(), 1);
     await tap('.back'); await has('[data-part=cardio]', '5.2km'); await shot('work'); await tap('.back'); await has('.tile[data-to=work]', '25회'); await has('.tile[data-to=work]', '하체 · 유산소');
   });
   await step('활동: 직접 입력과 붙여넣기', async () => {
