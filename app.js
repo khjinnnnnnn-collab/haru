@@ -224,8 +224,8 @@ ${rs.map(r => { const on = past.filter(k => r.from <= k && (!r.to || k < r.to)),
   set() {
     const f = (n, t, u, v) => `<label>${t}<span><input class="field" type="text" inputmode="decimal" data-in="${n}" id="s-${n}" value="${v}">${u}</span></label>`;
     return `<main class="page">${nav()}${title('설정')}<div class="rule"></div><div class="form">${f('waterGoal', '물 목표', 'L', S.waterGoal / 1000)}${f('kcalGoal', '활동 칼로리 목표', 'kcal', S.kcalGoal)}</div>
-<div class="gap"></div><div class="h2"><h2>백업</h2><span>${S.backupAt ? short(S.backupAt) + ' 백업함' : ''}</span></div>
-<p class="note">기록과 사진은 이 기기에만 저장돼요. 앱을 지우거나 기기를 바꾸면 사라지니 가끔 백업 파일을 저장해 두세요.</p>
+<div class="gap"></div>${syncPart()}<div class="h2"><h2>백업</h2><span>${S.backupAt ? short(S.backupAt) + ' 백업함' : ''}</span></div>
+<p class="note">기록과 사진은 이 기기에 저장돼요. 앱을 지우거나 기기를 바꾸면 사라지니 가끔 백업 파일을 저장해 두세요.</p>
 <div class="stack">${btn('export', '백업 파일 저장', { class: 'wide main' })}<label class="wide" style="position:relative;cursor:pointer">백업 파일 불러오기<input type="file" accept=".json,application/json" data-restore aria-label="백업 파일 불러오기" style="position:absolute;inset:0;width:100%;height:100%;opacity:0"></label></div></main>`;
   },
 };
@@ -331,7 +331,49 @@ function saveRun(w) { // 같은 운동을 다시 붙여넣으면 값만 갱신�
   view.day = was;
 }
 let showRun = null;
-const saveHealth = o => edit(d => { d.health = { ...d.health, ...o, at: view.day === today() ? clock() : '하루 전체' }; });
+const saveHealth = (o, at) => edit(d => { d.health = { ...d.health, ...o, at: at || (view.day === today() ? clock() : '하루 전체') }; });
+
+// ── 자동 연동: 단축어가 서버에 보낸 값을 앱을 열 때와 켜 둔 동안 가져온다
+const YK = 'haru-sync';
+let sync = null, syncing = false, syncState = '';
+try { sync = JSON.parse(localStorage.getItem(YK)); } catch {}
+const keepSync = () => { try { sync ? localStorage.setItem(YK, JSON.stringify(sync)) : localStorage.removeItem(YK); } catch {} };
+function applyPost({ at, text }) { // 화면을 옮기지 않고 저장만 한다. 손으로 고치거나 지운 운동은 건드리지 않는다
+  const was = view.day, d = new Date(at), w = parseRun(text), { o, day, bad } = parseHealth(text);
+  try {
+    if (w && !w.bad) { const x = get(w.day), old = (x.runs || []).find(y => y.id === w.id); if (!old?.edited && !(x.gone || []).includes(w.id)) saveRun(w); }
+    if (Object.keys(o).length && !bad) { view.day = day || key(d); saveHealth(o, `${p2(d.getHours())}:${p2(d.getMinutes())}`); }
+  } finally { view.day = was; }
+}
+async function pull() {
+  if (!sync || syncing || document.hidden) return;
+  syncing = true; const me = sync, before = syncState; let got = 0;
+  try {
+    for (;;) {
+      const res = await fetch(`${me.url}?after=${me.seq}`, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const { posts } = await res.json(); if (sync !== me) return;
+      if (!posts.length) break;
+      for (const p of posts) { applyPost(p); me.seq = p.seq; me.at = p.at; got++; }
+      keepSync();
+    }
+    syncState = 'ok';
+  } catch (e) { console.warn(e); syncState = 'fail'; }
+  finally { syncing = false; }
+  if (got || (view.name === 'set' && before !== syncState)) draw();
+}
+async function connect(v) {
+  let u; try { u = new URL(/^https?:/.test(v.trim()) ? v.trim() : 'https://' + v.trim()); } catch { return toast('주소를 다시 확인해 주세요'); }
+  const had = u.pathname.match(/^\/s\/([\w-]{32,64})$/)?.[1];
+  try { const j = await (await fetch(u.origin + '/', { signal: AbortSignal.timeout(10000) })).json(); if (j.app !== 'haru-sync') throw new Error('다른 서버'); }
+  catch (e) { console.warn(e); return toast('서버를 찾지 못했어요. 주소를 확인해 주세요'); }
+  const k = had || [...crypto.getRandomValues(new Uint8Array(24))].map(b => b.toString(16).padStart(2, '0')).join('');
+  sync = { url: `${u.origin}/s/${k}`, seq: 0, at: 0 }; keepSync(); toast('연결했어요. 이제 주소를 단축어에 넣어 주세요'); draw(); pull();
+}
+const ago = t => { const d = new Date(t); return `${short(key(d))} ${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+const syncPart = () => `<div class="h2"><h2>건강 앱 자동 연동</h2><span>${!sync ? '' : syncState === 'fail' ? '연결 안 됨' : sync.at ? ago(sync.at) + ' 받음' : '첫 기록 기다리는 중'}</span></div>
+${sync ? `<p class="note">아래 주소를 단축어에 넣으면 기록이 자동으로 들어와요. 이 주소를 아는 사람은 기록을 볼 수 있으니 공유하지 마세요.</p><input class="field" id="syncurl" readonly aria-label="단축어에 넣을 주소" value="${esc(sync.url)}" style="margin-top:12px"><div class="stack">${btn('copysync', '주소 복사', { class: 'wide main' })}${btn('unsync', '연동 끊기', { class: 'wide' })}</div>`
+  : `<p class="note">서버 주소를 넣으면 단축어가 보낸 칼로리, 걸음, 운동이 자동으로 들어와요.</p>${addRow('sync', '서버 주소').replace('maxlength="40"', 'maxlength="300" inputmode="url" autocapitalize="none"')}`}<div class="gap"></div>`;
 
 function take(t) {
   const w = parseRun(t), { o, day, bad } = parseHealth(t), more = Object.keys(o).length;
@@ -376,8 +418,8 @@ const ACT = {
   once: e => { onceSet = !!e.v; draw(); },
   openR: e => { open.run = open.run === e.id ? null : e.id; draw(); },
   addrun: e => { const id = 'r' + uid(); edit(d => { (d.runs ||= []).push({ id, kind: e.v, km: 0, sec: 0, hr: 0 }); }); open.run = id; draw(); app.querySelector(`[data-in=rkm][data-id="${id}"]`)?.focus(); },
-  kind: e => { edit(d => { d.runs.find(x => x.id === e.id).kind = e.v; }); draw(); },
-  delrun: e => { if (confirmTwice(e.id, '유산소 기록')) { edit(d => { d.runs = d.runs.filter(x => x.id !== e.id); }); draw(); } },
+  kind: e => { edit(d => { const x = d.runs.find(y => y.id === e.id); x.kind = e.v; }); draw(); },
+  delrun: e => { if (confirmTwice(e.id, '유산소 기록')) { edit(d => { d.runs = d.runs.filter(x => x.id !== e.id); if (e.id[0] === 'w') d.gone = [...(d.gone || []), e.id]; }); draw(); } },
   snack: () => { const id = 's' + uid(); edit(d => { d.meals.push({ id, name: '간식', time: '', memo: '', photo: '' }); }); open.meal = id; draw(); },
   delpic: e => { if (confirmTwice('p' + e.id, '사진')) removePhoto(e.id, false); },
   delsnack: e => { if (confirmTwice(e.id, '간식')) removePhoto(e.id, true); },
@@ -386,6 +428,8 @@ const ACT = {
   tstart: () => { tm.t0 = Date.now(); keepT(); draw(); }, tstop: () => { tm.acc = elapsed(); tm.t0 = 0; keepT(); draw(); },
   treset: () => { tm = { t0: 0, acc: 0, laps: [] }; keepT(); draw(); }, tlap: () => { tm.laps.push(elapsed()); keepT(); draw(); },
   export: exportAll,
+  copysync: async () => { try { await navigator.clipboard.writeText(sync.url); toast('주소를 복사했어요'); } catch { $('#syncurl').select(); toast('주소를 길게 눌러 복사해 주세요'); } },
+  unsync: () => { if (!confirmTwice('sync', '자동 연동')) return; const u = sync.url; sync = null; syncState = ''; keepSync(); fetch(u, { method: 'DELETE' }).catch(() => {}); draw(); },
   paste: async () => {
     let t; try { t = await navigator.clipboard.readText(); } catch (e) { console.warn(e); return pasteBox(); }
     take(t);
@@ -400,6 +444,7 @@ app.addEventListener('click', e => { const b = e.target.closest('[data-act]'); i
 app.addEventListener('submit', e => {
   e.preventDefault(); const f = e.target, k = f.dataset.form;
   document.activeElement?.blur?.();
+  if (k === 'sync') return void connect(f.elements.v.value);
   if (k === 'health') {
     const max = { kcal: 20000, steps: 200000, mins: 1440, km: 500 }, o = {};
     for (const n in max) o[n] = num(f.elements[n].value, max[n]) ?? 0;
@@ -418,7 +463,7 @@ app.addEventListener('input', e => {
   else if (k === 'epart') { if (t.value) { config(s => { s.exercises.find(x => x.id === id).part = t.value; }); toast(`옮겼어요: ${PARTS[t.value][0]}`); draw(); } }
   else if (/^r(km|min|sec|hr|inc)$/.test(k)) {
     const v = num(t.value, { rkm: 500, rmin: 1440, rsec: 59, rhr: 250, rinc: 40 }[k]) ?? 0;
-    edit(d => { const x = d.runs.find(y => y.id === id); if (k === 'rkm') x.km = v; else if (k === 'rinc') x.inc = v; else if (k === 'rhr') x.hr = Math.round(v); else x.sec = k === 'rmin' ? Math.floor(v) * 60 + x.sec % 60 : Math.floor(x.sec / 60) * 60 + Math.floor(v); });
+    edit(d => { const x = d.runs.find(y => y.id === id); if (k !== 'rinc') x.edited = true; if (k === 'rkm') x.km = v; else if (k === 'rinc') x.inc = v; else if (k === 'rhr') x.hr = Math.round(v); else x.sec = k === 'rmin' ? Math.floor(v) * 60 + x.sec % 60 : Math.floor(x.sec / 60) * 60 + Math.floor(v); });
     const x = get(view.day).runs.find(y => y.id === id), put = (a, v) => { app.querySelector(`[data-${a}="${CSS.escape(id)}"]`).textContent = v; };
     put('line', runLine(x)); put('km', x.km ? dist(x.km) + 'km' : ''); put('pace', pace(x) || '-');
     const km = runSum(get(view.day)).km; app.querySelector('.title span').textContent = km ? dist(km) + 'km' : '';
@@ -464,7 +509,8 @@ function clean(j) {
   const ds = j.days.filter(d => d && isDay(str(d.date))).map(d => ({
     date: d.date, water: (d.water || []).map(x => n(x, 5000)), done: (d.done || []).filter(x => typeof x === 'string'),
     ex: Object.fromEntries(Object.entries(d.ex || {}).filter(([k]) => /^[\w-]{1,40}$/.test(k)).map(([k, x]) => [k, { kg: n(x.kg, 999), log: (x.log || []).map(y => n(y, 999)) }])),
-    runs: (d.runs || []).map(x => ({ id: id(x.id), kind: CARDIO.includes(x.kind) ? x.kind : '러닝', km: n(x.km, 500), sec: Math.round(n(x.sec, 86459)), hr: Math.round(n(x.hr, 250)), inc: n(x.inc, 40) })),
+    runs: (d.runs || []).map(x => ({ id: id(x.id), kind: CARDIO.includes(x.kind) ? x.kind : '러닝', km: n(x.km, 500), sec: Math.round(n(x.sec, 86459)), hr: Math.round(n(x.hr, 250)), inc: n(x.inc, 40), ...(x.edited === true ? { edited: true } : {}) })),
+    gone: (d.gone || []).filter(x => /^[\w-]{1,40}$/.test(x)),
     meals: (d.meals || []).map(m => ({ id: id(m.id), name: str(m.name, 40), time: /^\d\d:\d\d$/.test(m.time) ? m.time : '', memo: str(m.memo), photo: m.photo ? id(m.photo) : '' })),
     health: d.health ? { kcal: n(d.health.kcal, 20000), steps: n(d.health.steps, 200000), mins: n(d.health.mins, 1440), km: n(d.health.km, 500), at: str(d.health.at, 20) } : null }));
   const photos = (j.photos || []).filter(p => /^[\w-]{1,40}$/.test(p[0])).map(([k, , b]) => [k, { type: 'image/jpeg', data: Uint8Array.from(atob(b), c => c.charCodeAt(0)).buffer }]);
@@ -488,12 +534,13 @@ async function restore(file) {
 // ── 시작과 날짜 넘어감: 켜 둔 채 자정이 지나면 오늘 화면을 새 날짜로 옮긴다
 let known = today();
 function roll() { const T = today(); if (T === known) return; const was = known; known = T; if (view.name !== 'cal' && view.day === was && !document.activeElement?.matches('input')) swap(path(view.name, T, view.part)); else draw(); }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { roll(); if (tm.t0) draw(); } awake(); });
-setInterval(roll, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { roll(); if (tm.t0) draw(); pull(); } awake(); });
+setInterval(() => { roll(); pull(); }, 30000);
 (async () => {
   try { const r = await Store.open(); if (r.settings) S = { ...DEF, ...r.settings }; days = new Map(r.days.map(d => [d.date, d])); }
   catch (e) { console.error(e); app.innerHTML = '<p class="boot">이 브라우저에서는 기록을 저장할 수 없어요. 사파리의 개인정보 보호 탭이라면 일반 탭에서 열어 주세요.</p>'; return; }
   view = parse(); history.replaceState(null, '', path(view.name, view.day)); trail = [location.hash]; draw();
+  pull();
   navigator.storage?.persist?.().catch(() => {});
   if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
