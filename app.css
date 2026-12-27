@@ -132,6 +132,7 @@ input::placeholder{color:#62726F;opacity:1}
 .seg [aria-pressed=true]{background:var(--teal);color:#fff}
 .in .seg{margin-top:0}.pace{display:flex;align-items:baseline;justify-content:space-between;padding:16px 0 6px;font-weight:700}.pace b{font-size:32px;font-weight:800}
 .runs .two{width:68px}
+.three [data-act=addrun]{height:50px;border-radius:25px;font-size:16px;background:var(--chip);color:var(--deep)}
 /* 활동·설정 */
 .stats{display:flex;gap:12px;margin:18px 0 24px;padding:12px 0;border:solid var(--line);border-width:1px 0}
 .stats div{flex:1;font-size:14px;color:var(--mute)}.stats b{display:block;font-size:22px;font-weight:800;color:var(--ink);white-space:nowrap}

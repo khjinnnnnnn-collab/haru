@@ -65,6 +65,17 @@ const srv = http.createServer((q, s) => { const f = path.join(root, decodeURICom
     await has('h1', '12월 15일'); await has('.tile[data-to=water]', '500ml'); await has('.tile[data-to=meal]', '1/3'); await shot('past');
     await tap('.date [data-act=back]'); await has('h1', '2026년 12월'); await tap('[data-act=month][data-n="-1"]'); await has('h1', '11월'); await tap('[data-act=month][data-n="1"]'); await tap('.cal .today'); await has('h1', '12월 27일'); await has('.tile[data-to=water]', '1,250ml');
   });
+  await step('애플워치 운동 붙여넣기: 새 기록, 갱신, 잘못된 시각', async () => {
+    const clip = x => p.evaluate(v => navigator.clipboard.writeText(v), x), toastHas = x => p.waitForFunction(v => document.querySelector('#toast').textContent.includes(v), x);
+    await tap('.tile[data-to=work]'); await tap('[data-part=cardio]'); await p.waitForSelector('[data-act=paste]');
+    await clip('run_start=2026-12-26T07:10:00+09:00\nrun_end=2026-12-26T07:40:30+09:00\nrun_km=5.004 km\nrun_hr=151.6\nkcal=433\nsteps=7,012\ndate=2026-12-27'); await tap('[data-act=paste]');
+    await has('.nav', '운동'); await has('.fold b', '러닝'); await has('.fold em', `30분 30초 · 6'06"/km · 152bpm`); assert(p.url().includes('2026-12-26/cardio')); await shot('pasted');
+    await clip('run_start=2026. 12. 26. 오전 7:10\nrun_end=2026. 12. 26. 오전 7:40\nrun_km=2.5\nrun_hr='); await p.click('[data-act=kind][data-v="걷기"]'); await p.fill('[data-in=rinc]', '8'); await tap('[data-act=paste]');
+    await has('.fold em', `30분 · 12'00"/km · 인클라인 8%`); assert.equal(await p.locator('.fold').count(), 1);
+    await clip('run_start=2026-12-26T09:00:00+09:00\nrun_end=2026-12-26T07:40:30+09:00\nrun_km=5'); await tap('[data-act=paste]'); await toastHas('맞지 않아요'); assert.equal(await p.locator('.fold').count(), 1);
+    await clip('hello'); await tap('[data-act=paste]'); await toastHas('찾지 못했어요');
+    await tap('.back'); await tap('.back'); await has('h1', '12월 26일'); await tap('[data-act=today]'); await has('h1', '12월 27일'); await has('.act', '433');
+  });
   await step('앞날 계획: 다음 달 이동, 이 날만 할 일은 그날만', async () => {
     await tap('[data-to=cal]'); await tap('[data-act=month][data-n="1"]'); await has('h1', '2027년 1월'); await tap('[data-k="2027-01-05"]'); await has('h1', '1월 5일'); await tap('.tile[data-to=todo]');
     assert.equal(await p.getAttribute('[data-act=once][data-v="1"]', 'aria-pressed'), 'true'); await p.fill('#addr', '하체 하는 날'); await p.keyboard.press('Enter'); await has('.item >> nth=3', '이 날만'); await shot('plan'); await tap('.back');

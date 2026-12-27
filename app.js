@@ -72,7 +72,7 @@ function swap(to) { if (to === location.hash) return; trail.pop(); location.repl
 addEventListener('hashchange', () => {
   const h = location.hash;
   if (trail[trail.length - 2] === h) trail.pop(); else trail.push(h);
-  const was = view.name + (view.part || ''); view = parse(); editing = false; open = {}; onceSet = null;
+  const was = view.name + (view.part || ''); view = parse(); editing = false; open = showRun ? { run: showRun } : {}; showRun = null; onceSet = null;
   if (view.name === 'meal') { const i = get(view.day).meals.findIndex(m => !eaten(m)); if (i >= 0) open.meal = get(view.day).meals[i].id; }
   draw(view.name + (view.part || '') !== was && view.name !== 'home' ? 'push' : ''); scrollTo(0, 0);
 });
@@ -255,7 +255,7 @@ ${on ? `<div class="in"><div class="seg" role="group" aria-label="종류">${CARD
 <div class="pace"><span>${x.kind === '사이클' ? '평균 속도' : '평균 페이스'}</span><b data-pace="${x.id}">${pace(x) || '-'}</b></div>
 <div class="form runs">${f(x, 'rkm', '거리', 'km', x.km, 'decimal')}<label><span>시간</span><span><input class="field two" type="text" inputmode="numeric" data-in="rmin" data-id="${x.id}" aria-label="시간 분" value="${Math.floor(x.sec / 60) || ''}" placeholder="0">분<input class="field two" type="text" inputmode="numeric" data-in="rsec" data-id="${x.id}" aria-label="시간 초" value="${x.sec % 60 || ''}" placeholder="0">초</span></label>${x.kind === '걷기' ? f(x, 'rinc', '인클라인', '%', x.inc, 'decimal') : ''}${f(x, 'rhr', '평균 심박', 'bpm', x.hr)}</div>
 <div class="ops">${btn('delrun', '기록 삭제', { class: 'del', 'data-id': x.id })}</div></div>` : ''}</section>`; }).join('')}
-${l.length ? '' : '<p class="empty">거리와 시간을 넣으면 페이스는 자동으로 계산돼요.</p>'}<div class="stack">${CARDIO.map((n, i) => btn('addrun', n + ' 추가', { class: i ? 'wide' : 'wide main', 'data-v': n })).join('')}</div></main>`;
+${l.length ? '' : '<p class="empty">거리와 시간을 넣으면 페이스는 자동으로 계산돼요.</p>'}<div class="stack">${btn('paste', '애플워치 운동 붙여넣기', { class: 'wide main' })}</div><div class="three">${CARDIO.map(n => btn('addrun', '+ ' + n, { 'data-v': n })).join('')}</div></main>`;
 }
 let onceSet = null; // 앞날은 '이 날만', 오늘과 지난날은 '매일'이 기본
 const once = () => onceSet ?? view.day > today();
@@ -301,10 +301,31 @@ function confirmTwice(id, name) {
 }
 function parseHealth(t) { // 예: "kcal=412.3 steps=6840 mins=38 km=4.9 date=2026-12-27"
   const o = {}; const max = { kcal: 20000, steps: 200000, mins: 1440, km: 500 };
-  for (const [, k, v] of t.matchAll(/(kcal|steps|mins|km)\s*[=:]\s*([\d,.]+)/gi)) { const n = num(v, max[k.toLowerCase()]); if (n !== null) o[k.toLowerCase()] = n; }
-  const d = t.match(/date\s*[=:]\s*(\d{4})\D{1,2}(\d{1,2})\D{1,2}(\d{1,2})/i), k = d ? `${d[1]}-${p2(d[2])}-${p2(d[3])}` : null;
+  for (const [, k, v] of t.matchAll(/(?:^|[^\w])(kcal|steps|mins|km)[ \t]*[=:][ \t]*([\d,.]+)/gi)) { const n = num(v, max[k.toLowerCase()]); if (n !== null) o[k.toLowerCase()] = n; }
+  const d = t.match(/\bdate\s*[=:]\s*(\d{4})\D{1,2}(\d{1,2})\D{1,2}(\d{1,2})/i), k = d ? `${d[1]}-${p2(d[2])}-${p2(d[3])}` : null;
   return { o, day: k && isDay(k) && k <= today() ? k : null, bad: !!k && !(isDay(k) && k <= today()) };
 }
+// 단축어가 적은 시각: ISO(2026-12-27T07:10:00+09:00)나 한국어 표기(2026. 12. 27. 오후 7:10)
+function when(v) {
+  const m = v.match(/(\d{4})\D{1,3}(\d{1,2})\D{1,3}(\d{1,2})\D*?(오전|오후|AM|PM)?\s*(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?/i); if (!m) return null;
+  const ap = (m[4] || m[8] || '').toUpperCase(); let h = +m[5];
+  if (/오후|PM/.test(ap) && h < 12) h += 12; if (/오전|AM/.test(ap) && h === 12) h = 0;
+  const d = new Date(+m[1], m[2] - 1, +m[3], h, +m[6], +(m[7] || 0)); return isNaN(d) ? null : d;
+}
+// 애플워치 운동 한 건: run_start, run_end, run_km, run_hr
+function parseRun(t) {
+  const g = k => t.match(new RegExp(`run_${k}[ \\t]*[=:][ \\t]*([^\\n;]+)`, 'i'))?.[1].trim() || '';
+  if (!g('start') && !g('end')) return null;
+  const a = when(g('start')), b = when(g('end')), sec = a && b ? Math.round((b - a) / 1000) : 0;
+  if (sec < 30 || sec > 12 * 3600 || b > Date.now() + 6e4) return { bad: true };
+  return { id: 'w' + a.getTime().toString(36), day: key(a), km: Math.round((num(g('km'), 500) ?? 0) * 100) / 100, sec, hr: Math.round(num(g('hr'), 250) ?? 0) };
+}
+function saveRun(w) { // 같은 운동을 다시 붙여넣으면 값만 갱신하고 종류와 인클라인은 남긴다
+  const { day, ...x } = w, was = view.day; view.day = day;
+  edit(d => { const l = d.runs ||= [], old = l.find(y => y.id === x.id); if (old) Object.assign(old, x); else l.push({ kind: x.km && x.sec / x.km < 510 ? '러닝' : '걷기', ...x }); });
+  view.day = was;
+}
+let showRun = null;
 const saveHealth = o => edit(d => { d.health = { ...d.health, ...o, at: view.day === today() ? clock() : '하루 전체' }; });
 
 const ACT = {
@@ -336,8 +357,17 @@ const ACT = {
   export: exportAll,
   paste: async () => {
     let t; try { t = await navigator.clipboard.readText(); } catch { return toast('클립보드를 읽지 못했어요. 직접 입력해 주세요'); }
-    const { o, day, bad } = parseHealth(t);
-    if (!Object.keys(o).length) return toast('건강 기록을 찾지 못했어요');
+    const w = parseRun(t), { o, day, bad } = parseHealth(t), more = Object.keys(o).length;
+    if (w && !w.bad) {
+      saveRun(w);
+      if (more && !bad) { const was = view.day; view.day = day || today(); saveHealth(o); view.day = was; }
+      toast('운동을 가져왔어요. 값을 확인해 주세요'); showRun = w.id;
+      if (location.hash === path('work', w.day, 'cardio')) { open.run = showRun; showRun = null; draw(); } else go('work', w.day, 'cardio');
+      return;
+    }
+    if (w && !more) return toast('운동 시작과 종료 시각이 맞지 않아요. 자동화를 확인해 주세요');
+    if (view.name === 'work' && !more) return toast('운동 기록을 찾지 못했어요. 단축어를 먼저 실행해 주세요');
+    if (!more) return toast('건강 기록을 찾지 못했어요');
     if (bad) return toast('날짜를 읽지 못했어요. 단축어를 확인해 주세요');
     if (day && day !== view.day) { const was = view.day; view.day = day; saveHealth(o); view.day = was; toast(`${short(day)} 기록으로 저장했어요`); } else { saveHealth(o); toast('건강 기록을 저장했어요'); }
     draw();
